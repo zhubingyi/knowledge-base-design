@@ -1,0 +1,1959 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>企业级AI知识库重构方案 V2.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a1628;
+      --bg-elevated: #0f1d32;
+      --bg-card: #111d33;
+      --bg-card-hover: #152542;
+      --accent: #00d4aa;
+      --accent-dim: rgba(0, 212, 170, 0.12);
+      --accent-glow: rgba(0, 212, 170, 0.25);
+      --text: #ffffff;
+      --text-secondary: #b8c5d9;
+      --text-muted: #6b7f9e;
+      --warning: #ff6b35;
+      --warning-dim: rgba(255, 107, 53, 0.12);
+      --border: rgba(255, 255, 255, 0.06);
+      --border-strong: rgba(255, 255, 255, 0.12);
+      --font-display: 'Space Grotesk', 'Noto Sans SC', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background: var(--bg);
+      overflow-x: hidden;
+    }
+
+    /* Background grid pattern */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 212, 170, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 170, 0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+
+    /* Utility */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .section {
+      padding: 80px 0;
+      position: relative;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 700;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .section-subtitle {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-bottom: 48px;
+      max-width: 600px;
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-label::before {
+      content: '';
+      display: inline-block;
+      width: 24px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0;
+      transition: opacity 0.35s;
+    }
+
+    .card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3), 0 0 0 1px var(--accent-dim);
+    }
+
+    .card:hover::before { opacity: 0.5; }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1), transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .reveal-delay-1 { transition-delay: 0.1s; }
+    .reveal-delay-2 { transition-delay: 0.2s; }
+    .reveal-delay-3 { transition-delay: 0.3s; }
+    .reveal-delay-4 { transition-delay: 0.4s; }
+    .reveal-delay-5 { transition-delay: 0.5s; }
+
+    /* ========== HERO ========== */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 120px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 800px;
+      height: 800px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(0, 212, 170, 0.2);
+      padding: 8px 18px;
+      border-radius: 100px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      margin-bottom: 32px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-badge .dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.2rem, 5vw, 4.2rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin-bottom: 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero h1 .accent { color: var(--accent); }
+
+    .hero-desc {
+      font-size: 1.15rem;
+      color: var(--text-secondary);
+      max-width: 640px;
+      margin: 0 auto 48px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero-stats {
+      display: flex;
+      justify-content: center;
+      gap: 48px;
+      flex-wrap: wrap;
+      position: relative;
+      z-index: 1;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .stat-value .counter { display: inline-block; min-width: 1ch; }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      letter-spacing: 0.05em;
+    }
+
+    .hero-verdict {
+      margin-top: 48px;
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+      background: linear-gradient(135deg, rgba(0, 212, 170, 0.1), rgba(0, 212, 170, 0.02));
+      border: 1px solid rgba(0, 212, 170, 0.2);
+      padding: 16px 32px;
+      border-radius: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .verdict-score {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .verdict-text {
+      text-align: left;
+    }
+
+    .verdict-text strong {
+      display: block;
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .verdict-text span {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .scroll-hint {
+      position: absolute;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      animation: bounce 2s infinite;
+    }
+
+    .scroll-hint svg { width: 20px; height: 20px; }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50% { transform: translateX(-50%) translateY(8px); }
+    }
+
+    /* ========== ARCHITECTURE ========== */
+    .arch-diagram {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 32px;
+    }
+
+    .arch-layer {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .arch-num {
+      font-family: var(--font-display);
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent-dim);
+      border-radius: 10px;
+      border: 1px solid rgba(0, 212, 170, 0.15);
+      min-height: 120px;
+    }
+
+    .arch-content {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px 28px;
+      position: relative;
+      transition: all 0.35s ease;
+    }
+
+    .arch-content:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .arch-content h3 {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .arch-tag {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .arch-desc {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+    }
+
+    .arch-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .arch-feature {
+      font-size: 0.8rem;
+      padding: 5px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+    }
+
+    .arch-connector {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 28px;
+      position: relative;
+    }
+
+    .arch-connector::before {
+      content: '';
+      width: 2px;
+      height: 100%;
+      background: linear-gradient(to bottom, var(--accent), transparent);
+      opacity: 0.4;
+    }
+
+    .arch-connector::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 8px solid var(--accent);
+      opacity: 0.5;
+    }
+
+    /* ========== DATA FLOW ========== */
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin: 40px 0;
+      padding: 40px;
+      background: linear-gradient(135deg, rgba(0, 212, 170, 0.03), transparent);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .flow-node {
+      text-align: center;
+      padding: 24px 32px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      min-width: 160px;
+      position: relative;
+    }
+
+    .flow-node.primary { border-color: rgba(0, 212, 170, 0.3); background: var(--accent-dim); }
+
+    .flow-node .flow-icon {
+      font-family: var(--font-mono);
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .flow-node .flow-name {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .flow-node .flow-detail {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .flow-arrow {
+      font-family: var(--font-mono);
+      color: var(--accent);
+      font-size: 1.2rem;
+      position: relative;
+    }
+
+    .flow-arrow .relation {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      background: var(--bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* ========== PIPELINE ========== */
+    .pipeline {
+      display: flex;
+      gap: 0;
+      margin-top: 32px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .pipeline-step {
+      flex: 1;
+      min-width: 160px;
+      text-align: center;
+      position: relative;
+      padding: 0 8px;
+    }
+
+    .pipeline-step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 24px;
+      right: -12px;
+      width: 24px;
+      height: 2px;
+      background: linear-gradient(to right, var(--accent), transparent);
+    }
+
+    .step-num {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      background: var(--accent-dim);
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .step-title {
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .step-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .process-forms {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 40px;
+    }
+
+    .process-form {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: all 0.3s ease;
+    }
+
+    .process-form:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .form-icon {
+      width: 40px;
+      height: 40px;
+      background: var(--accent-dim);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .form-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 2px;
+    }
+
+    .form-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ========== APPLICATIONS ========== */
+    .app-categories {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 32px;
+    }
+
+    .app-cat {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      transition: all 0.3s ease;
+    }
+
+    .app-cat:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .app-cat-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .app-cat-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--accent-dim);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .app-cat-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .app-cat-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .app-item {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 4px;
+      color: var(--text-secondary);
+    }
+
+    .assembly-methods {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .asm-method {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      transition: all 0.25s ease;
+    }
+
+    .asm-method:hover {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .asm-method .asm-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      min-width: 22px;
+    }
+
+    /* ========== AGENT APIs ========== */
+    .api-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+      margin-top: 32px;
+    }
+
+    .api-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.35s ease;
+    }
+
+    .api-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--accent);
+      opacity: 0.6;
+    }
+
+    .api-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .api-name {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+
+    .api-desc {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .disclosure-layers {
+      margin-top: 40px;
+      display: flex;
+      gap: 0;
+    }
+
+    .d-layer {
+      flex: 1;
+      text-align: center;
+      padding: 20px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-right: none;
+      position: relative;
+    }
+
+    .d-layer:first-child { border-radius: 10px 0 0 10px; }
+    .d-layer:last-child { border-radius: 0 10px 10px 0; border-right: 1px solid var(--border); }
+
+    .d-layer-num {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .d-layer-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .d-layer-detail {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* ========== FEASIBILITY MATRIX ========== */
+    .matrix-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-top: 32px;
+      font-size: 0.9rem;
+    }
+
+    .matrix-table th,
+    .matrix-table td {
+      padding: 14px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .matrix-table th {
+      font-family: var(--font-display);
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .matrix-table tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .risk-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .risk-low {
+      background: rgba(0, 212, 170, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(0, 212, 170, 0.2);
+    }
+
+    .risk-mid {
+      background: rgba(255, 193, 7, 0.12);
+      color: #ffc107;
+      border: 1px solid rgba(255, 193, 7, 0.2);
+    }
+
+    .risk-high {
+      background: rgba(255, 107, 53, 0.12);
+      color: var(--warning);
+      border: 1px solid rgba(255, 107, 53, 0.2);
+    }
+
+    /* ========== TIMELINE ========== */
+    .timeline {
+      position: relative;
+      margin-top: 40px;
+      padding-left: 24px;
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 40px;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--accent), rgba(0, 212, 170, 0.1));
+    }
+
+    .t-phase {
+      position: relative;
+      padding-left: 36px;
+      padding-bottom: 48px;
+    }
+
+    .t-phase::before {
+      content: '';
+      position: absolute;
+      left: -29px;
+      top: 6px;
+      width: 14px;
+      height: 14px;
+      background: var(--bg);
+      border: 3px solid var(--accent);
+      border-radius: 50%;
+      z-index: 2;
+    }
+
+    .t-phase.active::before {
+      background: var(--accent);
+      box-shadow: 0 0 0 6px var(--accent-dim);
+    }
+
+    .t-header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .t-phase-num {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .t-phase-title {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .t-phase-time {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    .t-desc {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      margin-bottom: 14px;
+    }
+
+    .t-tasks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .t-task {
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-secondary);
+    }
+
+    /* ========== RISK TABLE ========== */
+    .risk-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-top: 32px;
+      font-size: 0.92rem;
+    }
+
+    .risk-table th,
+    .risk-table td {
+      padding: 16px 20px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .risk-table th {
+      font-family: var(--font-display);
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .risk-table td:first-child {
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .risk-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    /* ========== ACTIONS ========== */
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-top: 32px;
+    }
+
+    .action-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      transition: all 0.3s ease;
+    }
+
+    .action-card:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .action-num {
+      font-family: var(--font-mono);
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+      min-width: 32px;
+    }
+
+    .action-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .action-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* ========== FOOTER ========== */
+    .footer {
+      text-align: center;
+      padding: 60px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    .footer-brand {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    /* ========== NAV ========== */
+    .nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(10, 22, 40, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      transform: translateY(-100%);
+      transition: transform 0.4s ease;
+    }
+
+    .nav.visible { transform: translateY(0); }
+
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+
+    .nav-logo {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .nav-logo span { color: var(--accent); }
+
+    .nav-links {
+      display: flex;
+      gap: 24px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.82rem;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover { color: var(--accent); }
+
+    /* ========== KEY FACTORS ========== */
+    .factors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 32px;
+    }
+
+    .factor-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 22px;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .factor-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .factor-icon {
+      font-size: 1.6rem;
+      margin-bottom: 10px;
+    }
+
+    .factor-title {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+    }
+
+    .factor-desc {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* ========== GROWTH ========== */
+    .growth-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 32px;
+      padding: 32px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .g-step {
+      padding: 12px 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .g-arrow {
+      color: var(--accent);
+      font-size: 1.1rem;
+    }
+
+    .triggers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+      justify-content: center;
+    }
+
+    .trigger {
+      padding: 8px 16px;
+      background: var(--warning-dim);
+      border: 1px solid rgba(255, 107, 53, 0.2);
+      border-radius: 100px;
+      font-size: 0.82rem;
+      color: var(--warning);
+    }
+
+    /* ========== RESPONSIVE ========== */
+    @media (max-width: 768px) {
+      .section { padding: 48px 0; }
+      .hero { min-height: auto; padding: 100px 16px 80px; }
+      .hero-stats { gap: 24px; }
+      .arch-layer { grid-template-columns: 1fr; }
+      .arch-num { min-height: auto; padding: 12px; font-size: 1.4rem; }
+      .pipeline { flex-direction: column; gap: 24px; }
+      .pipeline-step:not(:last-child)::after { display: none; }
+      .flow-diagram { flex-direction: column; }
+      .flow-arrow { transform: rotate(90deg); }
+      .disclosure-layers { flex-direction: column; }
+      .d-layer { border-right: 1px solid var(--border); border-bottom: none; }
+      .d-layer:first-child { border-radius: 10px 10px 0 0; }
+      .d-layer:last-child { border-radius: 0 0 10px 10px; }
+      .nav-links { display: none; }
+      .matrix-table, .risk-table { font-size: 0.8rem; }
+      .matrix-table th, .matrix-table td,
+      .risk-table th, .risk-table td { padding: 10px 12px; }
+      .timeline { padding-left: 16px; }
+      .t-phase { padding-left: 24px; }
+      .growth-flow { flex-direction: column; }
+      .g-arrow { transform: rotate(90deg); }
+    }
+
+    @media (max-width: 480px) {
+      .container { padding: 0 16px; }
+      .card { padding: 20px; }
+      .hero-verdict { flex-direction: column; text-align: center; }
+      .verdict-text { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="nav" id="nav">
+    <div class="nav-inner">
+      <div class="nav-logo">AI知识库<span>V2.0</span></div>
+      <ul class="nav-links">
+        <li><a href="#architecture">架构</a></li>
+        <li><a href="#pipeline">加工管线</a></li>
+        <li><a href="#applications">应用形态</a></li>
+        <li><a href="#agent">Agent</a></li>
+        <li><a href="#timeline">实施路径</a></li>
+        <li><a href="#risks">风险</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <div class="hero-badge">
+        <span class="dot"></span>
+        内部评审版本 · 架构师评估报告
+      </div>
+      <h1>
+        企业级AI知识库<br>
+        <span class="accent">重构方案 V2.0</span>
+      </h1>
+      <p class="hero-desc">
+        将企业内部分散、异构、多模态的原始资料，沉淀为可授权、可复用、可被 Workflow / Agent 调用、可持续进化的企业知识资产。
+      </p>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <div class="stat-value"><span class="counter" data-target="3">0</span></div>
+          <div class="stat-label">分层架构</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value"><span class="counter" data-target="22">0</span></div>
+          <div class="stat-label">应用形态</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value"><span class="counter" data-target="6">0</span>~<span class="counter" data-target="8">0</span>月</div>
+          <div class="stat-label">实施周期</div>
+        </div>
+      </div>
+      <div class="hero-verdict reveal">
+        <div class="verdict-score">8.15</div>
+        <div class="verdict-text">
+          <strong>综合评分 — 推荐立项</strong>
+          <span>业务洞察深刻 · 架构分层清晰 · 渐进式披露是亮点</span>
+        </div>
+      </div>
+    </div>
+    <div class="scroll-hint">
+      <span>向下滚动查看详情</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE OVERVIEW -->
+  <section class="section" id="architecture">
+    <div class="container">
+      <div class="section-label">Architecture</div>
+      <h2 class="section-title">三层架构总览</h2>
+      <p class="section-subtitle">从原始数据到知识资产的标准化分层设计，确保每一层职责清晰、边界明确。</p>
+
+      <div class="arch-diagram">
+        <!-- Layer 3 -->
+        <div class="arch-layer reveal">
+          <div class="arch-num">3</div>
+          <div class="arch-content">
+            <h3>应用数据层 <span class="arch-tag">Application Layer</span></h3>
+            <p class="arch-desc">面向业务场景的知识组装与消费层，支持9种组装方式、7大类22种应用形态</p>
+            <div class="arch-features">
+              <span class="arch-feature">规则式组装</span>
+              <span class="arch-feature">语义式组装</span>
+              <span class="arch-feature">实体中心</span>
+              <span class="arch-feature">流程节点</span>
+              <span class="arch-feature">角色视角</span>
+              <span class="arch-feature">模板式</span>
+              <span class="arch-feature">时间线式</span>
+              <span class="arch-feature">关系网络式</span>
+              <span class="arch-feature">LLM动态</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-connector"></div>
+
+        <!-- Layer 2 -->
+        <div class="arch-layer reveal reveal-delay-1">
+          <div class="arch-num">2</div>
+          <div class="arch-content">
+            <h3>知识加工层 <span class="arch-tag">Processing Layer</span></h3>
+            <p class="arch-desc">5步LLM加工管线，将原始数据转化为结构化知识资产</p>
+            <div class="arch-features">
+              <span class="arch-feature">多模态解析</span>
+              <span class="arch-feature">实体关系萃取</span>
+              <span class="arch-feature">结构化摘要</span>
+              <span class="arch-feature">标签化分类</span>
+              <span class="arch-feature">向量化表示</span>
+              <span class="arch-feature">知识关联构建</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-connector"></div>
+
+        <!-- Layer 1 -->
+        <div class="arch-layer reveal reveal-delay-2">
+          <div class="arch-num">1</div>
+          <div class="arch-content">
+            <h3>原始数据层 <span class="arch-tag">Raw Data Layer</span></h3>
+            <p class="arch-desc">统一纳管企业内部分散异构的原始资料，保留原貌、完整追溯</p>
+            <div class="arch-features">
+              <span class="arch-feature">六维元数据</span>
+              <span class="arch-feature">版本生命周期</span>
+              <span class="arch-feature">权限继承链</span>
+              <span class="arch-feature">来源追溯</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA FLOW -->
+  <section class="section" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-label">Data Flow</div>
+      <h2 class="section-title">数据流转关系</h2>
+      <p class="section-subtitle">从原始文件到知识条目再到应用视图的完整映射链路，支持一对多与多对多关联。</p>
+
+      <div class="flow-diagram reveal">
+        <div class="flow-node">
+          <div class="flow-icon">R</div>
+          <div class="flow-name">Raw 原始文件</div>
+          <div class="flow-detail">文档 / 图片 / 音视频</div>
+        </div>
+        <div class="flow-arrow">
+          <span class="relation">1 : N</span>
+          →
+        </div>
+        <div class="flow-node primary">
+          <div class="flow-icon">I</div>
+          <div class="flow-name">Item 知识条目</div>
+          <div class="flow-detail">加工后的结构化知识</div>
+        </div>
+        <div class="flow-arrow">
+          <span class="relation">N : N</span>
+          →
+        </div>
+        <div class="flow-node">
+          <div class="flow-icon">V</div>
+          <div class="flow-name">View 应用视图</div>
+          <div class="flow-detail">面向场景的知识组装</div>
+        </div>
+      </div>
+
+      <div class="factors-grid">
+        <div class="factor-card reveal">
+          <div class="factor-icon">📋</div>
+          <div class="factor-title">知识质量</div>
+          <div class="factor-desc">第二层质量决定第三层天花板</div>
+        </div>
+        <div class="factor-card reveal reveal-delay-1">
+          <div class="factor-icon">⚙️</div>
+          <div class="factor-title">规则设计</div>
+          <div class="factor-desc">初期预留扩展性，避免后期重构</div>
+        </div>
+        <div class="factor-card reveal reveal-delay-2">
+          <div class="factor-icon">🔐</div>
+          <div class="factor-title">权限体系</div>
+          <div class="factor-desc">尽早建立清晰的继承模型</div>
+        </div>
+        <div class="factor-card reveal reveal-delay-3">
+          <div class="factor-icon">📊</div>
+          <div class="factor-title">性能监控</div>
+          <div class="factor-desc">完整监控视图生成与检索链路</div>
+        </div>
+        <div class="factor-card reveal reveal-delay-4">
+          <div class="factor-icon">💬</div>
+          <div class="factor-title">用户反馈</div>
+          <div class="factor-desc">第三层必须建立反馈闭环</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROCESSING PIPELINE -->
+  <section class="section" id="pipeline">
+    <div class="container">
+      <div class="section-label">Processing Pipeline</div>
+      <h2 class="section-title">5步加工管线</h2>
+      <p class="section-subtitle">从原始输入到结构化知识资产的标准化处理流程。</p>
+
+      <div class="pipeline reveal">
+        <div class="pipeline-step">
+          <div class="step-num">1</div>
+          <div class="step-title">解析</div>
+          <div class="step-desc">多模态内容<br>统一提取</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">2</div>
+          <div class="step-title">萃取</div>
+          <div class="step-desc">实体识别与<br>关系抽取</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">3</div>
+          <div class="step-title">标签化</div>
+          <div class="step-desc">自动分类<br>与打标</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">4</div>
+          <div class="step-title">摘要化</div>
+          <div class="step-desc">生成结构化<br>摘要与FAQ</div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">5</div>
+          <div class="step-title">结构化</div>
+          <div class="step-desc">向量化与<br>知识图谱构建</div>
+        </div>
+      </div>
+
+      <h3 style="font-family: var(--font-display); font-size: 1.1rem; margin: 48px 0 20px; color: var(--text-secondary);">六大处理形式与核心产出</h3>
+      <div class="process-forms">
+        <div class="process-form reveal">
+          <div class="form-icon">🖼️</div>
+          <div>
+            <div class="form-title">多模态解析</div>
+            <div class="form-desc">文档 / 图像 / 音视频 → 统一文本表示</div>
+          </div>
+        </div>
+        <div class="process-form reveal reveal-delay-1">
+          <div class="form-icon">🔗</div>
+          <div>
+            <div class="form-title">实体关系萃取</div>
+            <div class="form-desc">识别核心实体及相互关系</div>
+          </div>
+        </div>
+        <div class="process-form reveal reveal-delay-2">
+          <div class="form-icon">📝</div>
+          <div>
+            <div class="form-title">结构化摘要</div>
+            <div class="form-desc">生成高信息密度的知识摘要</div>
+          </div>
+        </div>
+        <div class="process-form reveal reveal-delay-3">
+          <div class="form-icon">🏷️</div>
+          <div>
+            <div class="form-title">标签化分类</div>
+            <div class="form-desc">构建可检索的多维标签体系</div>
+          </div>
+        </div>
+        <div class="process-form reveal reveal-delay-4">
+          <div class="form-icon">📐</div>
+          <div>
+            <div class="form-title">向量化表示</div>
+            <div class="form-desc">语义嵌入，支持相似度检索</div>
+          </div>
+        </div>
+        <div class="process-form reveal reveal-delay-5">
+          <div class="form-icon">🕸️</div>
+          <div>
+            <div class="form-title">知识关联构建</div>
+            <div class="form-desc">跨源关联，形成知识网络</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APPLICATIONS -->
+  <section class="section" id="applications" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-label">Applications</div>
+      <h2 class="section-title">应用形态与组装方式</h2>
+      <p class="section-subtitle">7大类22种应用形态，通过9种组装方式灵活适配不同业务场景。</p>
+
+      <div class="app-categories">
+        <div class="app-cat reveal">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">📚</div>
+            <div class="app-cat-name">文档库类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">政策文档库</span>
+            <span class="app-item">技术文档库</span>
+            <span class="app-item">产品手册库</span>
+          </div>
+        </div>
+        <div class="app-cat reveal reveal-delay-1">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">❓</div>
+            <div class="app-cat-name">FAQ库类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">客服FAQ</span>
+            <span class="app-item">内部FAQ</span>
+            <span class="app-item">产品FAQ</span>
+          </div>
+        </div>
+        <div class="app-cat reveal reveal-delay-2">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">📏</div>
+            <div class="app-cat-name">规则库类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">业务规则库</span>
+            <span class="app-item">合规规则库</span>
+            <span class="app-item">风控规则库</span>
+          </div>
+        </div>
+        <div class="app-cat reveal reveal-delay-3">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">📋</div>
+            <div class="app-cat-name">SOP库类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">操作流程库</span>
+            <span class="app-item">审批流程库</span>
+          </div>
+        </div>
+        <div class="app-cat reveal reveal-delay-4">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">👤</div>
+            <div class="app-cat-name">实体档案类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">客户档案</span>
+            <span class="app-item">项目档案</span>
+            <span class="app-item">供应商档案</span>
+          </div>
+        </div>
+        <div class="app-cat reveal reveal-delay-5">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">📦</div>
+            <div class="app-cat-name">项目包类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">项目知识包</span>
+            <span class="app-item">方案知识包</span>
+          </div>
+        </div>
+        <div class="app-cat reveal">
+          <div class="app-cat-header">
+            <div class="app-cat-icon">🧠</div>
+            <div class="app-cat-name">智能辅助类</div>
+          </div>
+          <div class="app-cat-items">
+            <span class="app-item">知识图谱</span>
+            <span class="app-item">决策辅助</span>
+            <span class="app-item">Workflow视图</span>
+            <span class="app-item">Agent知识包</span>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="font-family: var(--font-display); font-size: 1.1rem; margin: 48px 0 20px; color: var(--text-secondary);">9种知识组装方式</h3>
+      <div class="assembly-methods">
+        <div class="asm-method reveal"><span class="asm-num">01</span> 规则式组装</div>
+        <div class="asm-method reveal reveal-delay-1"><span class="asm-num">02</span> 语义式组装</div>
+        <div class="asm-method reveal reveal-delay-2"><span class="asm-num">03</span> 实体中心组装</div>
+        <div class="asm-method reveal reveal-delay-3"><span class="asm-num">04</span> 流程节点组装</div>
+        <div class="asm-method reveal reveal-delay-4"><span class="asm-num">05</span> 角色视角组装</div>
+        <div class="asm-method reveal"><span class="asm-num">06</span> 模板式组装</div>
+        <div class="asm-method reveal reveal-delay-1"><span class="asm-num">07</span> 时间线式组装</div>
+        <div class="asm-method reveal reveal-delay-2"><span class="asm-num">08</span> 关系网络式组装</div>
+        <div class="asm-method reveal reveal-delay-3"><span class="asm-num">09</span> LLM动态组装</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AGENT -->
+  <section class="section" id="agent">
+    <div class="container">
+      <div class="section-label">Agent Integration</div>
+      <h2 class="section-title">Agent 调用机制</h2>
+      <p class="section-subtitle">标准化API接口设计，支持Agent对知识视图的发现、读取、分段获取与动作执行。</p>
+
+      <div class="api-grid">
+        <div class="api-card reveal">
+          <div class="api-name">match_knowledge_view</div>
+          <div class="api-desc">根据查询意图匹配最合适的知识视图，返回视图元数据与匹配置信度。</div>
+        </div>
+        <div class="api-card reveal reveal-delay-1">
+          <div class="api-name">get_knowledge_view</div>
+          <div class="api-desc">读取完整知识视图内容，适用于明确知道目标视图的场景。</div>
+        </div>
+        <div class="api-card reveal reveal-delay-2">
+          <div class="api-name">get_view_section</div>
+          <div class="api-desc">分段调用接口，按渐进式披露策略分批返回视图内容，控制Token消耗。</div>
+        </div>
+        <div class="api-card reveal reveal-delay-3">
+          <div class="api-name">execute_view_action</div>
+          <div class="api-desc">执行视图关联的动作，如下载、跳转、触发Workflow等。</div>
+        </div>
+      </div>
+
+      <h3 style="font-family: var(--font-display); font-size: 1.1rem; margin: 48px 0 20px; color: var(--text-secondary);">渐进式披露 — 五层设计</h3>
+      <div class="disclosure-layers reveal">
+        <div class="d-layer">
+          <div class="d-layer-num">1</div>
+          <div class="d-layer-name">视图摘要</div>
+          <div class="d-layer-detail">一句话概述</div>
+        </div>
+        <div class="d-layer">
+          <div class="d-layer-num">2</div>
+          <div class="d-layer-name">结构概览</div>
+          <div class="d-layer-detail">章节与要点</div>
+        </div>
+        <div class="d-layer">
+          <div class="d-layer-num">3</div>
+          <div class="d-layer-name">核心内容</div>
+          <div class="d-layer-detail">详细正文</div>
+        </div>
+        <div class="d-layer">
+          <div class="d-layer-num">4</div>
+          <div class="d-layer-name">关联拓展</div>
+          <div class="d-layer-detail">相关视图链接</div>
+        </div>
+        <div class="d-layer">
+          <div class="d-layer-num">5</div>
+          <div class="d-layer-name">原始溯源</div>
+          <div class="d-layer-detail">来源文件与责任人</div>
+        </div>
+      </div>
+
+      <div class="card reveal" style="margin-top: 40px;">
+        <h3 style="font-family: var(--font-display); font-size: 1rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+          <span style="color: var(--accent);">🛡️</span> agent_policy 行为约束
+        </h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">每个视图通过 <code style="background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 4px; font-family: var(--font-mono); font-size: 0.8rem;">agent_policy</code> 字段约束 Agent 的调用行为，包括：可调用接口范围、最大披露层级、敏感信息过滤规则、动作执行白名单等，确保知识资产的安全合规使用。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- AUTO GROWTH -->
+  <section class="section" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-label">Auto Growth</div>
+      <h2 class="section-title">自动生长与动态演化</h2>
+      <p class="section-subtitle">知识库具备自主发现新知识需求、自动组装视图、持续优化的能力。</p>
+
+      <div class="growth-flow reveal">
+        <div class="g-step">信号捕捉</div>
+        <div class="g-arrow">→</div>
+        <div class="g-step">主题理解</div>
+        <div class="g-arrow">→</div>
+        <div class="g-step">自动组装</div>
+        <div class="g-arrow">→</div>
+        <div class="g-step">审核/灰度</div>
+        <div class="g-arrow">→</div>
+        <div class="g-step">持续优化</div>
+      </div>
+
+      <div class="triggers reveal">
+        <span class="trigger">高频未命中</span>
+        <span class="trigger">查询发散</span>
+        <span class="trigger">会话主题漂移</span>
+        <span class="trigger">业务事件触发</span>
+      </div>
+
+      <div class="card reveal" style="margin-top: 32px; border-color: rgba(255, 107, 53, 0.2);">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px; color: var(--warning); font-weight: 600;">
+          <span>⚠️</span> 架构师建议
+        </div>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">自动生长机制技术复杂度高，建议初期以「人工审核 + 灰度发布」模式运行，待数据积累充分后再逐步放开自动上线能力。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TECH FEASIBILITY -->
+  <section class="section">
+    <div class="container">
+      <div class="section-label">Technical Assessment</div>
+      <h2 class="section-title">技术可行性评估</h2>
+      <p class="section-subtitle">基于当前技术成熟度与团队能力的综合评估矩阵。</p>
+
+      <div style="overflow-x: auto;">
+        <table class="matrix-table reveal">
+          <thead>
+            <tr>
+              <th>技术模块</th>
+              <th>风险等级</th>
+              <th>评估说明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>数据接入</td>
+              <td><span class="risk-badge risk-low">成熟</span></td>
+              <td>标准化ETL流程，技术方案成熟</td>
+            </tr>
+            <tr>
+              <td>文档解析</td>
+              <td><span class="risk-badge risk-low">成熟</span></td>
+              <td>PDF/Office/Markdown解析方案完善</td>
+            </tr>
+            <tr>
+              <td>向量检索</td>
+              <td><span class="risk-badge risk-low">成熟</span></td>
+              <td>Milvus/Pinecone等方案已大规模应用</td>
+            </tr>
+            <tr>
+              <td>规则组装</td>
+              <td><span class="risk-badge risk-low">成熟</span></td>
+              <td>基于模板的规则引擎实现简单</td>
+            </tr>
+            <tr>
+              <td>ASR / OCR</td>
+              <td><span class="risk-badge risk-mid">中等</span></td>
+              <td>准确率依赖音频/图像质量，需调优</td>
+            </tr>
+            <tr>
+              <td>自动标签</td>
+              <td><span class="risk-badge risk-mid">中等</span></td>
+              <td>LLM打标效果波动，需人工校验</td>
+            </tr>
+            <tr>
+              <td>混合检索</td>
+              <td><span class="risk-badge risk-mid">中等</span></td>
+              <td>向量+关键词融合策略需持续调参</td>
+            </tr>
+            <tr>
+              <td>权限继承</td>
+              <td><span class="risk-badge risk-mid">中等</span></td>
+              <td>多层级继承逻辑复杂，需严谨设计</td>
+            </tr>
+            <tr>
+              <td>关系抽取 / 知识图谱</td>
+              <td><span class="risk-badge risk-high">高风险</span></td>
+              <td>实体识别准确率有限，图谱构建成本高</td>
+            </tr>
+            <tr>
+              <td>LLM动态组装</td>
+              <td><span class="risk-badge risk-high">高风险</span></td>
+              <td>生成结果不稳定，延迟与成本需管控</td>
+            </tr>
+            <tr>
+              <td>自动生长</td>
+              <td><span class="risk-badge risk-high">高风险</span></td>
+              <td>技术复杂度高，不宜初期全量上线</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIMELINE -->
+  <section class="section" id="timeline" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-label">Implementation</div>
+      <h2 class="section-title">实施路径</h2>
+      <p class="section-subtitle">三阶段推进，总周期6-8个月，采用MVP+灰度策略。</p>
+
+      <div class="timeline">
+        <div class="t-phase active reveal">
+          <div class="t-header">
+            <span class="t-phase-num">PHASE 01</span>
+            <span class="t-phase-title">知识接入与管线搭建</span>
+            <span class="t-phase-time">1-2 个月</span>
+          </div>
+          <div class="t-desc">完成核心数据源接入，建立加工标准流程，部署基础检索能力。</div>
+          <div class="t-tasks">
+            <span class="t-task">核心数据源接入</span>
+            <span class="t-task">文档解析管线</span>
+            <span class="t-task">向量索引构建</span>
+            <span class="t-task">基础检索UI</span>
+          </div>
+        </div>
+        <div class="t-phase reveal reveal-delay-1">
+          <div class="t-header">
+            <span class="t-phase-num">PHASE 02</span>
+            <span class="t-phase-title">知识资产管理上线</span>
+            <span class="t-phase-time">2-3 个月</span>
+          </div>
+          <div class="t-desc">三层架构全面落地，知识视图与组装能力开放，API对外暴露。</div>
+          <div class="t-tasks">
+            <span class="t-task">三层架构完整实现</span>
+            <span class="t-task">9种组装方式落地</span>
+            <span class="t-task">权限继承体系</span>
+            <span class="t-task">开放API</span>
+          </div>
+        </div>
+        <div class="t-phase reveal reveal-delay-2">
+          <div class="t-header">
+            <span class="t-phase-num">PHASE 03</span>
+            <span class="t-phase-title">智能化与运营优化</span>
+            <span class="t-phase-time">3-4 个月</span>
+          </div>
+          <div class="t-desc">Agent调用能力全面开放，建立用户反馈闭环，上线运营看板。</div>
+          <div class="t-tasks">
+            <span class="t-task">Agent调用接口</span>
+            <span class="t-task">渐进式披露优化</span>
+            <span class="t-task">用户反馈闭环</span>
+            <span class="t-task">运营数据看板</span>
+            <span class="t-task">自动生长灰度</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RISKS -->
+  <section class="section" id="risks">
+    <div class="container">
+      <div class="section-label">Risk Management</div>
+      <h2 class="section-title">风险与应对策略</h2>
+      <p class="section-subtitle">识别关键风险点并制定针对性应对措施，确保项目平稳推进。</p>
+
+      <div style="overflow-x: auto;">
+        <table class="risk-table reveal">
+          <thead>
+            <tr>
+              <th>风险</th>
+              <th>应对策略</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>📝 知识质量参差不齐</td>
+              <td>建立质量评估体系，分级管理；优先处理高频核心知识，低质量内容标注待完善</td>
+            </tr>
+            <tr>
+              <td>🔄 用户习惯难以改变</td>
+              <td>从高频痛点场景切入，让AI直接解决问题，降低切换成本，逐步培养使用习惯</td>
+            </tr>
+            <tr>
+              <td>⚙️ 技术复杂度超预期</td>
+              <td>采用MVP策略，先跑通核心链路；高风险模块（自动生长、知识图谱）延后实施</td>
+            </tr>
+            <tr>
+              <td>📊 投入产出难以量化</td>
+              <td>建立完整数据指标体系：检索命中率、用户满意度、知识复用率、Agent调用成功率</td>
+            </tr>
+            <tr>
+              <td>💰 LLM管线成本与延迟</td>
+              <td>5步加工管线实施成本监控；缓存策略；渐进式披露控制Token消耗；模型分级调用</td>
+            </tr>
+            <tr>
+              <td>🔐 权限继承链复杂</td>
+              <td>尽早建立清晰的权限继承模型；原始文件→知识条目→视图→API全链路权限校验</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACTIONS -->
+  <section class="section" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-label">Next Steps</div>
+      <h2 class="section-title">下一步行动</h2>
+      <p class="section-subtitle">评审通过后的立即行动项，确保项目快速启动。</p>
+
+      <div class="actions-grid">
+        <div class="action-card reveal">
+          <div class="action-num">01</div>
+          <div>
+            <div class="action-title">立项评审与资源确认</div>
+            <div class="action-desc">确认项目预算、团队编制、里程碑节点</div>
+          </div>
+        </div>
+        <div class="action-card reveal reveal-delay-1">
+          <div class="action-num">02</div>
+          <div>
+            <div class="action-title">核心数据源盘点</div>
+            <div class="action-desc">梳理高频业务文档、FAQ、规则清单，确定首批接入范围</div>
+          </div>
+        </div>
+        <div class="action-card reveal reveal-delay-2">
+          <div class="action-num">03</div>
+          <div>
+            <div class="action-title">技术选型与原型验证</div>
+            <div class="action-desc">确定向量数据库、LLM服务、解析引擎选型，2周内完成PoC</div>
+          </div>
+        </div>
+        <div class="action-card reveal reveal-delay-3">
+          <div class="action-num">04</div>
+          <div>
+            <div class="action-title">权限模型设计</div>
+            <div class="action-desc">设计原始文件→条目→视图→API的权限继承链，输出权限规范文档</div>
+          </div>
+        </div>
+        <div class="action-card reveal reveal-delay-4">
+          <div class="action-num">05</div>
+          <div>
+            <div class="action-title">质量评估标准制定</div>
+            <div class="action-desc">建立知识分级标准（核心/重要/一般/待完善），指导加工优先级</div>
+          </div>
+        </div>
+        <div class="action-card reveal reveal-delay-5">
+          <div class="action-num">06</div>
+          <div>
+            <div class="action-title">数据指标体系设计</div>
+            <div class="action-desc">定义检索命中率、复用率、满意度等核心指标，搭建监控看板框架</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="footer-brand">企业级AI知识库重构方案 <span style="color: var(--accent);">V2.0</span></div>
+    <div>内部评审资料 · 请勿外传</div>
+  </footer>
+
+  <script>
+    // Nav visibility on scroll
+    const nav = document.getElementById('nav');
+    let lastScroll = 0;
+    window.addEventListener('scroll', () => {
+      const current = window.pageYOffset;
+      if (current > 400) {
+        nav.classList.add('visible');
+      } else {
+        nav.classList.remove('visible');
+      }
+      lastScroll = current;
+    }, { passive: true });
+
+    // Scroll reveal observer
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+    document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+    // Counter animation
+    const counterObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const counters = entry.target.querySelectorAll('.counter[data-target]');
+          counters.forEach(counter => {
+            const target = parseInt(counter.dataset.target);
+            const duration = 1500;
+            const start = performance.now();
+            const animate = (now) => {
+              const elapsed = now - start;
+              const progress = Math.min(elapsed / duration, 1);
+              const eased = 1 - Math.pow(1 - progress, 3);
+              counter.textContent = Math.floor(eased * target);
+              if (progress < 1) requestAnimationFrame(animate);
+            };
+            requestAnimationFrame(animate);
+          });
+          counterObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.5 });
+
+    document.querySelectorAll('.hero-stats').forEach(el => counterObserver.observe(el));
+
+    // Smooth scroll for nav links
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>企业级AI知识库重构方案 — 让知识成为企业核心资产</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Noto+Serif+SC:wght@300;400;500;600;700;900&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f5f3ee;
+            --bg-warm: #f0ede6;
+            --bg-card: #faf9f6;
+            --text-primary: #2c2c2c;
+            --text-secondary: #666666;
+            --text-muted: #999999;
+            --accent: #8b7355;
+            --accent-light: #a08060;
+            --accent-dark: #6b5a45;
+            --border: rgba(139, 115, 85, 0.15);
+            --border-strong: rgba(139, 115, 85, 0.3);
+            --transition: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html {
+            scroll-behavior: smooth;
+            font-size: 16px;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            color: var(--text-primary);
+            line-height: 1.8;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--accent-light); border-radius: 3px; }
+
+        .font-display {
+            font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+        }
+        .font-serif {
+            font-family: 'Noto Serif SC', serif;
+        }
+
+        /* Reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s var(--transition), transform 0.8s var(--transition);
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .reveal-delay-1 { transition-delay: 0.1s; }
+        .reveal-delay-2 { transition-delay: 0.2s; }
+        .reveal-delay-3 { transition-delay: 0.3s; }
+        .reveal-delay-4 { transition-delay: 0.4s; }
+        .reveal-delay-5 { transition-delay: 0.5s; }
+        .reveal-delay-6 { transition-delay: 0.6s; }
+
+        /* ===== Navigation ===== */
+        nav {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 1000;
+            padding: 24px 60px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(245,243,238,0.95) 0%, rgba(245,243,238,0) 100%);
+            transition: all 0.4s ease;
+        }
+        nav.scrolled {
+            background: rgba(245,243,238,0.98);
+            backdrop-filter: blur(12px);
+            padding: 16px 60px;
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-logo {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            color: var(--accent-dark);
+            letter-spacing: 0.08em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .nav-logo::before {
+            content: '';
+            width: 6px; height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+        }
+        .nav-links {
+            display: flex;
+            gap: 40px;
+            list-style: none;
+        }
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.8rem;
+            letter-spacing: 0.1em;
+            transition: color 0.3s ease;
+            position: relative;
+        }
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            bottom: -4px; left: 0;
+            width: 0; height: 1px;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+        .nav-links a:hover {
+            color: var(--text-primary);
+        }
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+        .nav-cta {
+            padding: 8px 24px;
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            background: transparent;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            letter-spacing: 0.05em;
+        }
+        .nav-cta:hover {
+            background: var(--accent);
+            color: var(--bg);
+        }
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 1.4rem;
+            cursor: pointer;
+        }
+
+        /* ===== Hero Section ===== */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 140px 40px 100px;
+            overflow: hidden;
+        }
+        .hero-label {
+            font-size: 0.7rem;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 40px;
+            opacity: 0;
+            animation: fadeInUp 0.8s ease forwards;
+        }
+        .hero-label::before,
+        .hero-label::after {
+            content: '';
+            display: inline-block;
+            width: 32px; height: 1px;
+            background: var(--accent);
+            vertical-align: middle;
+            margin: 0 16px;
+        }
+        .hero-title {
+            font-size: clamp(2.8rem, 6vw, 5rem);
+            line-height: 1.15;
+            text-align: center;
+            max-width: 800px;
+            margin-bottom: 32px;
+            opacity: 0;
+            animation: fadeInUp 0.8s ease 0.2s forwards;
+            font-family: 'Noto Serif SC', serif;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+        .hero-title .line-2 {
+            display: block;
+            color: var(--accent);
+            font-weight: 400;
+            font-size: 0.85em;
+            margin-top: 8px;
+        }
+        .hero-subtitle {
+            font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 600px;
+            margin-bottom: 48px;
+            font-weight: 300;
+            line-height: 2;
+            opacity: 0;
+            animation: fadeInUp 0.8s ease 0.4s forwards;
+        }
+        .hero-cta-group {
+            display: flex;
+            gap: 20px;
+            opacity: 0;
+            animation: fadeInUp 0.8s ease 0.6s forwards;
+        }
+        .btn-primary {
+            padding: 14px 40px;
+            background: var(--accent);
+            color: var(--bg);
+            border: none;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            cursor: pointer;
+            letter-spacing: 0.08em;
+            transition: all 0.3s var(--transition);
+        }
+        .btn-primary:hover {
+            background: var(--accent-dark);
+            transform: translateY(-1px);
+        }
+        .btn-secondary {
+            padding: 14px 40px;
+            background: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            cursor: pointer;
+            letter-spacing: 0.08em;
+            transition: all 0.3s ease;
+        }
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .hero-scroll {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            font-size: 0.65rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            opacity: 0;
+            animation: fadeIn 1s ease 1.2s forwards;
+        }
+        .hero-scroll-line {
+            width: 1px; height: 40px;
+            background: linear-gradient(to bottom, var(--accent), transparent);
+        }
+
+        /* ===== Section Commons ===== */
+        section {
+            position: relative;
+            padding: 120px 60px;
+            border-bottom: 1px solid var(--border);
+        }
+        .section-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .section-label {
+            font-size: 0.7rem;
+            letter-spacing: 0.25em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 24px;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .section-label::before {
+            content: '';
+            width: 24px; height: 1px;
+            background: var(--accent);
+        }
+        .section-title {
+            font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+            line-height: 1.3;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-family: 'Noto Serif SC', serif;
+            font-weight: 600;
+        }
+        .section-desc {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            max-width: 560px;
+            line-height: 1.9;
+            margin-bottom: 60px;
+            font-weight: 300;
+        }
+
+        /* ===== Pain Points Section ===== */
+        .pain-points { background: var(--bg); }
+        .pain-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+        .pain-card {
+            background: var(--bg-card);
+            padding: 36px 28px;
+            transition: all 0.4s var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+        .pain-card:hover {
+            background: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.04);
+        }
+        .pain-num {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2rem;
+            color: var(--accent);
+            opacity: 0.4;
+            line-height: 1;
+            margin-bottom: 16px;
+        }
+        .pain-title {
+            font-size: 1rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            font-family: 'Noto Serif SC', serif;
+        }
+        .pain-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            font-weight: 300;
+        }
+
+        /* ===== Solution Section ===== */
+        .solution { background: var(--bg-warm); }
+        .solution-layout {
+            display: grid;
+            grid-template-columns: 1fr 1.3fr;
+            gap: 80px;
+            align-items: start;
+        }
+        .arch-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+        }
+        .arch-layer {
+            padding: 32px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            position: relative;
+            transition: all 0.4s ease;
+        }
+        .arch-layer:not(:last-child) {
+            border-bottom: none;
+        }
+        .arch-layer:hover {
+            background: #fff;
+            border-color: var(--border-strong);
+        }
+        .arch-layer-1 { }
+        .arch-layer-2 { margin-left: 24px; }
+        .arch-layer-3 { margin-left: 48px; }
+        .arch-layer-tag {
+            font-size: 0.65rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+        .arch-layer-title {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 1.15rem;
+            margin-bottom: 6px;
+            color: var(--text-primary);
+        }
+        .arch-layer-desc {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+        }
+        .arch-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 24px;
+            position: relative;
+        }
+        .arch-arrow::before {
+            content: '';
+            width: 1px; height: 100%;
+            background: var(--border-strong);
+        }
+        .arch-arrow::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            width: 0; height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 5px solid var(--accent);
+        }
+        .arch-relation {
+            margin-top: 28px;
+            padding: 20px 24px;
+            border-left: 2px solid var(--accent);
+            background: rgba(139, 115, 85, 0.03);
+        }
+        .arch-relation-item {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .arch-relation-item:last-child { margin-bottom: 0; }
+        .arch-relation-item strong {
+            color: var(--accent-dark);
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+        .solution-text { position: relative; }
+        .solution-text .section-desc { margin-bottom: 40px; }
+        .solution-features {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+        .solution-feature {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        .solution-feature-icon {
+            width: 36px; height: 36px;
+            min-width: 36px;
+            border: 1px solid var(--border-strong);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+            font-size: 0.9rem;
+            font-family: 'Cormorant Garamond', serif;
+            margin-top: 2px;
+        }
+        .solution-feature-text h4 {
+            font-size: 1rem;
+            font-weight: 500;
+            margin-bottom: 6px;
+            color: var(--text-primary);
+            font-family: 'Noto Serif SC', serif;
+        }
+        .solution-feature-text p {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+            line-height: 1.8;
+        }
+
+        /* ===== Value Section ===== */
+        .values { background: var(--bg); }
+        .values-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+        .value-card {
+            padding: 48px 32px;
+            background: var(--bg-card);
+            transition: all 0.5s var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+        .value-card:hover {
+            background: #fff;
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.04);
+        }
+        .value-icon {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            display: inline-block;
+            color: var(--accent);
+            opacity: 0.7;
+        }
+        .value-title {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 1.2rem;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+        }
+        .value-desc {
+            font-size: 0.88rem;
+            color: var(--text-secondary);
+            line-height: 1.8;
+            font-weight: 300;
+        }
+        .value-transform {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+        .value-transform span {
+            color: var(--accent);
+        }
+
+        /* ===== Differentiators Section ===== */
+        .diff { background: var(--bg-warm); }
+        .diff-layout {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 80px;
+            align-items: start;
+        }
+        .diff-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .diff-table th,
+        .diff-table td {
+            padding: 18px 20px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+        .diff-table th {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 0.78rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-weight: 500;
+            border-bottom: 1px solid var(--border-strong);
+            background: rgba(139, 115, 85, 0.03);
+        }
+        .diff-table td {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+        }
+        .diff-table td:first-child {
+            color: var(--text-primary);
+            font-weight: 400;
+            width: 30%;
+            font-family: 'Noto Serif SC', serif;
+        }
+        .diff-check {
+            color: var(--accent);
+            font-size: 1rem;
+            margin-right: 6px;
+        }
+        .diff-cross {
+            color: var(--text-muted);
+            font-size: 1rem;
+            margin-right: 6px;
+        }
+        .diff-visual {
+            position: relative;
+            padding: 40px;
+        }
+        .diff-visual-box {
+            border: 1px solid var(--border-strong);
+            padding: 48px 36px;
+            position: relative;
+            background: var(--bg-card);
+        }
+        .diff-visual-box::before {
+            content: '';
+            position: absolute;
+            top: -1px; left: -1px;
+            width: 32px; height: 32px;
+            border-top: 2px solid var(--accent);
+            border-left: 2px solid var(--accent);
+        }
+        .diff-visual-box::after {
+            content: '';
+            position: absolute;
+            bottom: -1px; right: -1px;
+            width: 32px; height: 32px;
+            border-bottom: 2px solid var(--accent);
+            border-right: 2px solid var(--accent);
+        }
+        .diff-quote {
+            font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
+            font-size: 1.4rem;
+            line-height: 1.7;
+            color: var(--text-primary);
+            font-style: italic;
+            margin-bottom: 24px;
+        }
+        .diff-quote-author {
+            font-size: 0.8rem;
+            color: var(--accent);
+            letter-spacing: 0.08em;
+        }
+
+        /* ===== Applications Section ===== */
+        .applications { background: var(--bg); }
+        .app-categories {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+        .app-category {
+            padding: 36px 28px;
+            background: var(--bg-card);
+            transition: all 0.4s ease;
+            position: relative;
+        }
+        .app-category:hover {
+            background: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.04);
+        }
+        .app-category-num {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2.5rem;
+            color: var(--accent);
+            opacity: 0.15;
+            line-height: 1;
+            position: absolute;
+            top: 20px; right: 24px;
+        }
+        .app-category-title {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 1.05rem;
+            margin-bottom: 6px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .app-category-focus {
+            font-size: 0.7rem;
+            color: var(--accent);
+            letter-spacing: 0.1em;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+        .app-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .app-list li {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 300;
+            padding-left: 14px;
+            position: relative;
+            line-height: 1.6;
+        }
+        .app-list li::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 10px;
+            width: 4px; height: 4px;
+            background: var(--accent);
+            opacity: 0.4;
+            border-radius: 50%;
+        }
+
+        /* ===== ROI Section ===== */
+        .roi { background: var(--bg-warm); }
+        .roi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+        .roi-card {
+            text-align: center;
+            padding: 48px 24px;
+            background: var(--bg-card);
+            transition: all 0.4s ease;
+        }
+        .roi-card:hover {
+            background: #fff;
+        }
+        .roi-number {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(2.2rem, 4vw, 3rem);
+            color: var(--accent);
+            line-height: 1;
+            margin-bottom: 10px;
+        }
+        .roi-unit {
+            font-size: 1.1rem;
+            color: var(--accent-light);
+        }
+        .roi-label {
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+            font-weight: 400;
+            font-family: 'Noto Serif SC', serif;
+        }
+        .roi-desc {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 300;
+        }
+        .roi-total {
+            margin-top: 48px;
+            text-align: center;
+            padding: 32px;
+            border: 1px solid var(--border-strong);
+            background: rgba(139, 115, 85, 0.03);
+            position: relative;
+        }
+        .roi-total-label {
+            font-size: 0.75rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        .roi-total-value {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+            color: var(--accent-dark);
+        }
+
+        /* ===== CTA Section ===== */
+        .cta {
+            background: var(--bg);
+            text-align: center;
+            padding: 140px 40px;
+            position: relative;
+            border-bottom: none;
+        }
+        .cta-title {
+            font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+            margin-bottom: 20px;
+            font-family: 'Noto Serif SC', serif;
+            font-weight: 600;
+        }
+        .cta-subtitle {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-bottom: 40px;
+            max-width: 520px;
+            margin-left: auto;
+            margin-right: auto;
+            font-weight: 300;
+            line-height: 1.9;
+        }
+        .cta-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+        .cta-contact {
+            margin-top: 40px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+        .cta-contact a {
+            color: var(--accent);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.3s ease;
+        }
+        .cta-contact a:hover {
+            border-bottom-color: var(--accent);
+        }
+
+        /* ===== Footer ===== */
+        footer {
+            background: var(--bg-warm);
+            border-top: 1px solid var(--border);
+            padding: 36px 60px;
+            text-align: center;
+        }
+        .footer-text {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        /* ===== Animations ===== */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 1024px) {
+            section { padding: 80px 40px; }
+            .solution-layout,
+            .diff-layout { grid-template-columns: 1fr; gap: 48px; }
+            .pain-grid { grid-template-columns: repeat(2, 1fr); }
+            .values-grid { grid-template-columns: repeat(2, 1fr); }
+            .app-categories { grid-template-columns: repeat(2, 1fr); }
+            .roi-grid { grid-template-columns: repeat(2, 1fr); }
+            .nav-links { display: none; }
+            .mobile-menu-btn { display: block; }
+            nav { padding: 20px 40px; }
+            nav.scrolled { padding: 14px 40px; }
+        }
+
+        @media (max-width: 640px) {
+            section { padding: 60px 20px; }
+            nav { padding: 16px 20px; }
+            nav.scrolled { padding: 12px 20px; }
+            .hero-title { font-size: 2.2rem; }
+            .hero-label::before,
+            .hero-label::after { width: 16px; margin: 0 8px; }
+            .hero-cta-group { flex-direction: column; width: 100%; max-width: 280px; }
+            .btn-primary, .btn-secondary { width: 100%; text-align: center; }
+            .pain-grid { grid-template-columns: 1fr; }
+            .values-grid { grid-template-columns: 1fr; }
+            .app-categories { grid-template-columns: 1fr; }
+            .roi-grid { grid-template-columns: 1fr; }
+            .arch-layer-2 { margin-left: 12px; }
+            .arch-layer-3 { margin-left: 24px; }
+            .cta-buttons { flex-direction: column; align-items: center; }
+            .diff-visual { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav id="navbar">
+        <div class="nav-logo">KNOWLEDGE OS</div>
+        <ul class="nav-links">
+            <li><a href="#pain-points">痛点</a></li>
+            <li><a href="#solution">方案</a></li>
+            <li><a href="#values">价值</a></li>
+            <li><a href="#applications">场景</a></li>
+            <li><a href="#roi">收益</a></li>
+        </ul>
+        <button class="nav-cta" onclick="document.getElementById('cta').scrollIntoView({behavior:'smooth'})">立即咨询</button>
+        <button class="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero" id="hero">
+        <div class="hero-label">企业级 AI 知识库重构方案 V2.0</div>
+        <h1 class="hero-title">
+            <span class="line-1">不是文档仓库</span>
+            <span class="line-2">而是知识资产平台</span>
+        </h1>
+        <p class="hero-subtitle">
+            面向企业复杂知识形态的 AI 知识加工与调用平台。<br>
+            将散落各处的原始资料，沉淀为可授权、可复用、可被 AI 直接调用的企业级知识资产。
+        </p>
+        <div class="hero-cta-group">
+            <button class="btn-primary" onclick="document.getElementById('solution').scrollIntoView({behavior:'smooth'})">了解方案架构</button>
+            <button class="btn-secondary" onclick="document.getElementById('roi').scrollIntoView({behavior:'smooth'})">查看量化收益</button>
+        </div>
+
+        <div class="hero-scroll">
+            <span>SCROLL</span>
+            <div class="hero-scroll-line"></div>
+        </div>
+    </section>
+
+    <!-- Pain Points Section -->
+    <section class="pain-points" id="pain-points">
+        <div class="section-container">
+            <div class="reveal">
+                <div class="section-label">The Challenges</div>
+                <h2 class="section-title">您的企业是否<br>正在被这些知识困境所困？</h2>
+                <p class="section-desc">
+                    当知识以文档、视频、PPT 的形式散落在各处，AI 再强大也无法调用无法理解的资产。我们梳理了企业知识管理中最常见的 12 个痛点。
+                </p>
+            </div>
+            <div class="pain-grid">
+                <div class="pain-card reveal reveal-delay-1">
+                    <div class="pain-num">01</div>
+                    <div class="pain-title">文档版本不是最新</div>
+                    <div class="pain-desc">知识缺少生命周期管理，员工拿到的是过期政策</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-2">
+                    <div class="pain-num">02</div>
+                    <div class="pain-title">只命中局部片段</div>
+                    <div class="pain-desc">单层切片导致上下文丢失，AI 回答断章取义</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-3">
+                    <div class="pain-num">03</div>
+                    <div class="pain-title">找不到相关上下文</div>
+                    <div class="pain-desc">知识之间没有结构关系，无法形成完整认知</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-1">
+                    <div class="pain-num">04</div>
+                    <div class="pain-title">不知道该信哪一个</div>
+                    <div class="pain-desc">缺少权威来源和责任人，知识可信度无法验证</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-2">
+                    <div class="pain-num">05</div>
+                    <div class="pain-title">不同场景重复整理</div>
+                    <div class="pain-desc">没有统一知识资产层，各业务线各自为政</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-3">
+                    <div class="pain-num">06</div>
+                    <div class="pain-title">复杂资料不好用</div>
+                    <div class="pain-desc">视频、PPT、图片等多模态内容无法被 AI 理解</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-1">
+                    <div class="pain-num">07</div>
+                    <div class="pain-title">搜得到但答不准</div>
+                    <div class="pain-desc">检索和知识加工脱节，召回精度不足</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-2">
+                    <div class="pain-num">08</div>
+                    <div class="pain-title">口径不一致</div>
+                    <div class="pain-desc">不同应用各自配一套知识，政策版本相互冲突</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-3">
+                    <div class="pain-num">09</div>
+                    <div class="pain-title">担心 AI 越权访问</div>
+                    <div class="pain-desc">权限只在原系统里，知识层缺乏权限控制</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-1">
+                    <div class="pain-num">10</div>
+                    <div class="pain-title">更新后应用端不知</div>
+                    <div class="pain-desc">没有变更通知机制，知识更新无法触达消费端</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-2">
+                    <div class="pain-num">11</div>
+                    <div class="pain-title">用过不知道哪里错</div>
+                    <div class="pain-desc">没有日志和反馈闭环，问题无法定位优化</div>
+                </div>
+                <div class="pain-card reveal reveal-delay-3">
+                    <div class="pain-num">12</div>
+                    <div class="pain-title">知识库不进反退</div>
+                    <div class="pain-desc">高频问题没人沉淀，低质量内容越积越多</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Solution Section -->
+    <section class="solution" id="solution">
+        <div class="section-container">
+            <div class="reveal">
+                <div class="section-label">The Solution</div>
+                <h2 class="section-title">三层架构<br>让知识从「原始资料」走向「AI 资产」</h2>
+            </div>
+            <div class="solution-layout">
+                <div class="solution-visual reveal reveal-delay-2">
+                    <div class="arch-stack">
+                        <div class="arch-layer arch-layer-1">
+                            <div class="arch-layer-tag">Layer 01</div>
+                            <div class="arch-layer-title">原始数据层</div>
+                            <div class="arch-layer-desc">统一纳管 · 保留原貌 · 完整追溯</div>
+                        </div>
+                        <div class="arch-arrow"></div>
+                        <div class="arch-layer arch-layer-2">
+                            <div class="arch-layer-tag">Layer 02</div>
+                            <div class="arch-layer-title">知识加工层</div>
+                            <div class="arch-layer-desc">解析 → 萃取 → 标签化 → 摘要化 → 结构化 → 向量化</div>
+                        </div>
+                        <div class="arch-arrow"></div>
+                        <div class="arch-layer arch-layer-3">
+                            <div class="arch-layer-tag">Layer 03</div>
+                            <div class="arch-layer-title">应用数据层</div>
+                            <div class="arch-layer-desc">9 种组装方式 · 7 大类 22 种应用形态 · 即拿即用</div>
+                        </div>
+                    </div>
+                    <div class="arch-relation reveal reveal-delay-3">
+                        <div class="arch-relation-item">
+                            <strong>Raw 1:N Item</strong>
+                            <span>一个原始文件生成多个知识条目</span>
+                        </div>
+                        <div class="arch-relation-item">
+                            <strong>Item N:N View</strong>
+                            <span>一个知识条目可属于多个视图</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="solution-text reveal reveal-delay-1">
+                    <p class="section-desc">
+                        借鉴数据工程经典分层思想，我们将企业知识治理拆分为三个明确职责层。每一层只解决特定问题，复杂度可控，数据血缘完整。
+                    </p>
+                    <div class="solution-features">
+                        <div class="solution-feature">
+                            <div class="solution-feature-icon">1</div>
+                            <div class="solution-feature-text">
+                                <h4>原始数据层 — 可信、可解析</h4>
+                                <p>支持 PDF / Word / PPT / 视频 / 图片 / 表格全格式统一纳管，六维元数据体系确保每份资料来源清楚、版本明确、权限可控。</p>
+                            </div>
+                        </div>
+                        <div class="solution-feature">
+                            <div class="solution-feature-icon">2</div>
+                            <div class="solution-feature-text">
+                                <h4>知识加工层 — 可检索、可关联</h4>
+                                <p>多模态解析 → 实体萃取 → 自动标签 → 智能摘要 → 知识图谱 → 向量化，将无序信息转化为 AI 可直接理解的结构化知识单元。</p>
+                            </div>
+                        </div>
+                        <div class="solution-feature">
+                            <div class="solution-feature-icon">3</div>
+                            <div class="solution-feature-text">
+                                <h4>应用数据层 — 可直接使用</h4>
+                                <p>按业务场景将知识条目组装为知识视图：FAQ 库、规则片段库、实体档案、项目知识包、决策辅助视图等，一次加工，多场景复用。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Values Section -->
+    <section class="values" id="values">
+        <div class="section-container">
+            <div class="reveal">
+                <div class="section-label">Core Values</div>
+                <h2 class="section-title">四大核心价值转变</h2>
+                <p class="section-desc">
+                    从「文档仓库」到「知识资产平台」，带来的不仅是技术升级，更是企业知识管理范式的根本性转变。
+                </p>
+            </div>
+            <div class="values-grid">
+                <div class="value-card reveal reveal-delay-1">
+                    <div class="value-icon">◈</div>
+                    <h3 class="value-title">资产化</h3>
+                    <p class="value-desc">原始资料不再随人员变动而流失，转化为公司级 AI 可读的永续知识资产。</p>
+                    <div class="value-transform">
+                        <span>原始资料</span> → 公司级 AI 资产
+                    </div>
+                </div>
+                <div class="value-card reveal reveal-delay-2">
+                    <div class="value-icon">∞</div>
+                    <h3 class="value-title">复用化</h3>
+                    <p class="value-desc">一次加工，多场景调用。知识条目通过 N:N 关系服务于无限多个业务视图。</p>
+                    <div class="value-transform">
+                        <span>一次性整理</span> → 长期复用
+                    </div>
+                </div>
+                <div class="value-card reveal reveal-delay-3">
+                    <div class="value-icon">⚡</div>
+                    <h3 class="value-title">智能化</h3>
+                    <p class="value-desc">知识直接赋能 Workflow 编排、AI Agent 决策、RAG 检索增强，从「查资料」变为「驱动 AI 工作」。</p>
+                    <div class="value-transform">
+                        <span>查资料</span> → 驱动 AI 工作
+                    </div>
+                </div>
+                <div class="value-card reveal reveal-delay-4">
+                    <div class="value-icon">↻</div>
+                    <h3 class="value-title">进化化</h3>
+                    <p class="value-desc">反馈驱动 + 质量巡检 + 自动重加工，系统越用越准，知识质量持续自我提升。</p>
+                    <div class="value-transform">
+                        <span>静态仓库</span> → 持续进化系统
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Differentiators Section -->
+    <section class="diff" id="diff">
+        <div class="section-container">
+            <div class="reveal">
+                <div class="section-label">Why Us</div>
+                <h2 class="section-title">为什么是我们？</h2>
+            </div>
+            <div class="diff-layout">
+                <div class="reveal reveal-delay-1">
+                    <table class="diff-table">
+                        <thead>
+                            <tr>
+                                <th>对比维度</th>
+                                <th>传统文档系统</th>
+                                <th>我们的方案</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>核心定位</td>
+                                <td><span class="diff-cross">✕</span> 文档存储与检索</td>
+                                <td><span class="diff-check">✓</span> AI 知识加工与调用平台</td>
+                            </tr>
+                            <tr>
+                                <td>内容形态</td>
+                                <td><span class="diff-cross">✕</span> 仅支持文本文档</td>
+                                <td><span class="diff-check">✓</span> PDF/Word/视频/PPT/图片全格式</td>
+                            </tr>
+                            <tr>
+                                <td>知识复用</td>
+                                <td><span class="diff-cross">✕</span> 各应用各自维护</td>
+                                <td><span class="diff-check">✓</span> 一次加工，多场景 N:N 复用</td>
+                            </tr>
+                            <tr>
+                                <td>权限控制</td>
+                                <td><span class="diff-cross">✕</span> 仅文件级权限</td>
+                                <td><span class="diff-check">✓</span> 空间→对象→视图 三层权限</td>
+                            </tr>
+                            <tr>
+                                <td>进化能力</td>
+                                <td><span class="diff-cross">✕</span> 静态仓库，越用越旧</td>
+                                <td><span class="diff-check">✓</span> 反馈驱动，自动生长</td>
+                            </tr>
+                            <tr>
+                                <td>AI 可用性</td>
+                                <td><span class="diff-cross">✕</span> 检索结果无法直接调用</td>
+                                <td><span class="diff-check">✓</span> 标准 API，Agent 直接消费</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="diff-visual reveal reveal-delay-2">
+                    <div class="diff-visual-box">
+                        <p class="diff-quote">
+                            "知识不是给人看的，是给 AI 用的。"
+                        </p>
+                        <p class="diff-quote-author">— 方案核心设计原则</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Applications Section -->
+    <section class="applications" id="applications">
+        <div class="section-container">
+            <div class="reveal">
+                <div class="section-label">Applications</div>
+                <h2 class="section-title">7 大类 · 22 种<br>应用场景全覆盖</h2>
+                <p class="section-desc">
+                    第三层应用数据层按用户意图分类，将知识条目组装为可直接消费的知识资产，服务于企业全业务场景。
+                </p>
+            </div>
+            <div class="app-categories">
+                <div class="app-category reveal reveal-delay-1">
+                    <div class="app-category-num">01</div>
+                    <h3 class="app-category-title">面向检索问答</h3>
+                    <div class="app-category-focus">聚焦「找到答案」</div>
+                    <ul class="app-list">
+                        <li>文档型知识库</li>
+                        <li>FAQ 知识库</li>
+                        <li>检索接口</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-2">
+                    <div class="app-category-num">02</div>
+                    <h3 class="app-category-title">面向判断执行</h3>
+                    <div class="app-category-focus">聚焦「按规则办事」</div>
+                    <ul class="app-list">
+                        <li>规则片段库</li>
+                        <li>SOP 流程库</li>
+                        <li>Workflow 调用视图</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-3">
+                    <div class="app-category-num">03</div>
+                    <h3 class="app-category-title">面向对象认知</h3>
+                    <div class="app-category-focus">聚焦「了解一个对象」</div>
+                    <ul class="app-list">
+                        <li>实体综合档案</li>
+                        <li>项目知识包</li>
+                        <li>场景化知识视图</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-1">
+                    <div class="app-category-num">04</div>
+                    <h3 class="app-category-title">面向分析决策</h3>
+                    <div class="app-category-focus">聚焦「判断怎么选」</div>
+                    <ul class="app-list">
+                        <li>对比/分析视图</li>
+                        <li>决策辅助视图</li>
+                        <li>预警视图</li>
+                        <li>证据包视图</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-2">
+                    <div class="app-category-num">05</div>
+                    <h3 class="app-category-title">面向角色适配</h3>
+                    <div class="app-category-focus">聚焦「谁在使用」</div>
+                    <ul class="app-list">
+                        <li>角色化视图</li>
+                        <li>权限过滤视图</li>
+                        <li>渐进式披露视图</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-3">
+                    <div class="app-category-num">06</div>
+                    <h3 class="app-category-title">面向关系推理</h3>
+                    <div class="app-category-focus">聚焦「发现关联」</div>
+                    <ul class="app-list">
+                        <li>知识图谱</li>
+                        <li>关联网络视图</li>
+                        <li>时间线/演进视图</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-1">
+                    <div class="app-category-num">07</div>
+                    <h3 class="app-category-title">面向系统集成</h3>
+                    <div class="app-category-focus">聚焦「程序调用」</div>
+                    <ul class="app-list">
+                        <li>知识服务 API</li>
+                        <li>Agent 专用知识包</li>
+                        <li>动态场景生成视图</li>
+                    </ul>
+                </div>
+                <div class="app-category reveal reveal-delay-2" style="grid-column: span 2;">
+                    <div class="app-category-num" style="font-size: 2rem; opacity: 0.12;">实际落地场景</div>
+                    <h3 class="app-category-title">典型业务场景</h3>
+                    <div class="app-category-focus">已验证的落地价值</div>
+                    <ul class="app-list" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 24px;">
+                        <li>智能客服 RAG</li>
+                        <li>Workflow 编排</li>
+                        <li>AI Agent 决策</li>
+                        <li>企业统一搜索</li>
+                        <li>销售助手</li>
+                        <li>HR 政策问答</li>
+                        <li>技术支持排查</li>
+                        <li>项目知识包</li>
+                        <li>管理层决策辅助</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ROI Section -->
+    <section class="roi" id="roi">
+        <div class="section-container">
+            <div class="reveal">
+                <div class="section-label">Quantified Value</div>
+                <h2 class="section-title">量化收益测算</h2>
+                <p class="section-desc">
+                    以 1000 人规模企业为例，知识库重构带来的直接经济效益与间接价值提升。
+                </p>
+            </div>
+            <div class="roi-grid">
+                <div class="roi-card reveal reveal-delay-1">
+                    <div class="roi-number">¥830<span class="roi-unit">万</span></div>
+                    <div class="roi-label">效率提升 / 年</div>
+                    <div class="roi-desc">每人每天节省 20 分钟 × 250 工作日</div>
+                </div>
+                <div class="roi-card reveal reveal-delay-2">
+                    <div class="roi-number">¥60<span class="roi-unit">万</span></div>
+                    <div class="roi-label">重复劳动减少 / 年</div>
+                    <div class="roi-desc">30% FAQ / 文档可复用</div>
+                </div>
+                <div class="roi-card reveal reveal-delay-3">
+                    <div class="roi-number">¥100<span class="roi-unit">万+</span></div>
+                    <div class="roi-label">决策质量提升 / 年</div>
+                    <div class="roi-desc">避免政策错误引用损失</div>
+                </div>
+                <div class="roi-card reveal reveal-delay-4">
+                    <div class="roi-number">¥50<span class="roi-unit">万+</span></div>
+                    <div class="roi-label">知识留存价值 / 年</div>
+                    <div class="roi-desc">避免员工离职带走核心经验</div>
+                </div>
+            </div>
+            <div class="roi-total reveal reveal-delay-2">
+                <div class="roi-total-label">Estimated Annual Value</div>
+                <div class="roi-total-value font-display">¥ 1,040 万+ / 年</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta" id="cta">
+        <h2 class="cta-title reveal">让知识成为<br>企业的核心资产</h2>
+        <p class="cta-subtitle reveal reveal-delay-1">
+            从知识接入到智能进化，我们提供完整的企业级 AI 知识库重构解决方案。
+        </p>
+        <div class="cta-buttons reveal reveal-delay-2">
+            <button class="btn-primary" onclick="alert('感谢您的关注！请通过下方邮箱联系我们，我们将安排专业顾问为您详细介绍方案。')">预约方案演示</button>
+            <button class="btn-secondary" onclick="document.getElementById('solution').scrollIntoView({behavior:'smooth'})">了解更多</button>
+        </div>
+        <div class="cta-contact reveal reveal-delay-3">
+            <p>或发送邮件至 <a href="mailto:solution@company.com">solution@company.com</a> 获取详细方案资料</p>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <p class="footer-text">© 2026 企业级 AI 知识库重构方案 V2.0 · 让知识创造持续价值</p>
+    </footer>
+
+    <script>
+        // Navbar scroll effect
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 50) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+
+        // Intersection Observer for reveal animations
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px 0px -60px 0px',
+            threshold: 0.1
+        };
+
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('active');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.reveal').forEach(el => {
+            revealObserver.observe(el);
+        });
+
+        // Pain cards stagger animation
+        const painGridObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const cards = entry.target.querySelectorAll('.pain-card');
+                    cards.forEach((card, i) => {
+                        setTimeout(() => {
+                            card.style.opacity = '1';
+                            card.style.transform = 'translateY(0)';
+                        }, i * 60);
+                    });
+                    painGridObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1 });
+
+        const painGrid = document.querySelector('.pain-grid');
+        if (painGrid) {
+            painGrid.querySelectorAll('.pain-card').forEach(card => {
+                card.style.opacity = '0';
+                card.style.transform = 'translateY(20px)';
+                card.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+            });
+            painGridObserver.observe(painGrid);
+        }
+
+        // Mobile menu toggle
+        function toggleMobileMenu() {
+            const nav = document.getElementById('navbar');
+            let mobileMenu = nav.querySelector('.mobile-menu');
+            if (!mobileMenu) {
+                mobileMenu = document.createElement('div');
+                mobileMenu.className = 'mobile-menu';
+                mobileMenu.innerHTML = `
+                    <style>
+                        .mobile-menu {
+                            position: absolute;
+                            top: 100%;
+                            left: 0; right: 0;
+                            background: rgba(245,243,238,0.98);
+                            border-bottom: 1px solid var(--border);
+                            padding: 20px;
+                            display: flex;
+                            flex-direction: column;
+                            gap: 16px;
+                            backdrop-filter: blur(12px);
+                        }
+                        .mobile-menu a {
+                            color: var(--text-secondary);
+                            text-decoration: none;
+                            font-size: 0.9rem;
+                            padding: 8px 0;
+                            border-bottom: 1px solid var(--border);
+                        }
+                        .mobile-menu a:hover { color: var(--accent); }
+                    </style>
+                    <a href="#pain-points" onclick="closeMobileMenu()">痛点</a>
+                    <a href="#solution" onclick="closeMobileMenu()">方案</a>
+                    <a href="#values" onclick="closeMobileMenu()">价值</a>
+                    <a href="#applications" onclick="closeMobileMenu()">场景</a>
+                    <a href="#roi" onclick="closeMobileMenu()">收益</a>
+                    <a href="#cta" onclick="closeMobileMenu()" style="color:var(--accent)">立即咨询</a>
+                `;
+                nav.appendChild(mobileMenu);
+            } else {
+                mobileMenu.remove();
+            }
+        }
+
+        function closeMobileMenu() {
+            const mobileMenu = document.querySelector('.mobile-menu');
+            if (mobileMenu) mobileMenu.remove();
+        }
+
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
